@@ -10,7 +10,7 @@ map. Uses a backend API via Axios.
 
 ## Tech Stack
 
-- React Native 0.81 + Expo 54, TypeScript (strict)
+- React Native 0.86 + Expo 57, TypeScript (strict)
 - React Navigation (stack) with signed/sign-out stacks
 - styled-components for styling
 - SWR for data fetching
@@ -19,12 +19,39 @@ map. Uses a backend API via Axios.
 - Axios for HTTP (single shared instance)
 - State managed via React Context
 
+## Architecture
+
+- Provider order in `App.tsx`: `GestureHandlerRootView` → `SWRConfig` (global
+  `fetcher` = `httpClient.get(url).then(r => r.data)`) → `NavigationContainer`
+  → `AuthProvider` → `Routes`. The splash screen stays up until fonts and
+  `i18nReady` resolve.
+- Dev builds use a fake backend: when `__DEV__` is true, `App.tsx` calls
+  `setupAxiosMocks()` (`src/mocks/axiosMock.ts`), which attaches
+  `axios-mock-adapter` to the shared `httpClient`. In development every API
+  call is answered by these stubs, not by `apiUrl`; a new endpoint needs a
+  handler there to work in dev. Logging in as `error@error.com` / `123456`
+  returns a 401.
+- Auth flow: `src/routes/index.tsx` renders `SignOutStack` (Login, SignUp) or
+  `SignInStack` (everything else) based on `useAuth().signed`, which is true
+  when a token is present. The token is stored in AsyncStorage under
+  `@BacuriLabs:token` and set as a Bearer header on `httpClient.defaults`;
+  logout deletes that header. There is no token refresh or 401 interceptor.
+- Login is an OAuth password grant: `auth.service.login` POSTs to
+  `/oauth/token` with Basic auth built from `clientId:secret` (see
+  Environment).
+- API responses are usually wrapped in `{ content: ... }`. Services unwrap
+  them, except `getUser`, which returns the full response.
+
 ## Commands
 
 - `pnpm start` — start Expo dev server
-- `pnpm lint` — run ESLint (`eslint . --ext .js,.jsx,.ts,.tsx`)
+- `pnpm lint` — run ESLint (`eslint .`, flat config in `eslint.config.js`)
 - `npx tsc --noEmit` — typecheck (tsconfig exists, but no script is defined)
 - `pnpm test` / `pnpm test:watch` — run Jest (jest-expo preset)
+- `pnpm test src/pages/Login/index.test.tsx` — run a single test file
+- `pnpm test -t "<test name>"` — run tests matching a name
+- `pnpm test --coverage` — coverage (scope set by `collectCoverageFrom` in
+  `jest.config.js`)
 - `pnpm ios` / `pnpm android` — run on device/simulator
 - `pnpm web` — start web build
 
@@ -36,11 +63,15 @@ map. Uses a backend API via Axios.
 - Test infra lives in `jest/` (`setup.ts`, `svgMock.ts`, `environmentMock.ts`).
   `jest/setup.ts` mocks `react-i18next` (`t` returns the key) and
   `@react-native-async-storage/async-storage` uses its official Jest mock
-  (wired via `moduleNameMapper`).
+  (wired via `moduleNameMapper`). It also mocks `@expo/vector-icons`,
+  `react-native-gesture-handler`, `react-native-maps` and `expo-location`
+  globally.
 - `environment.ts` is gitignored; tests resolve it via `moduleNameMapper`
   (`environment$` → `jest/environmentMock.ts`).
 - Service/page tests should mock the service module (or `src/lib/httpClient`),
-  not SWR, so SWR loading/error paths are exercised.
+  not SWR, so SWR loading/error paths are exercised. Render SWR consumers with
+  `renderWithSWR` from `src/testUtils.tsx` (fresh cache per test, no deduping
+  or retries).
 - Form pages use `react-hook-form` `Controller` + `zodResolver`; their tests
   render the page and drive the inputs with RNTL `fireEvent` (changeText/blur),
   asserting validation messages (i18n keys) and that submit calls the mocked
@@ -74,6 +105,9 @@ map. Uses a backend API via Axios.
 
 - Copy `environment.example.ts` to `environment.ts` and set `apiUrl`.
 - `environment.ts` is gitignored.
+- `getEnvVars()` returns `apiUrl`, `clientId` and `secret` (the latter two
+  build the OAuth Basic auth header). It picks dev, staging or prod from
+  `__DEV__` and the `expo-updates` channel.
 
 ## Git
 
