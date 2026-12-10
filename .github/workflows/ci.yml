@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  branch-name:
+    name: Branch name
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check branch follows <type>/<kebab-description>
+        env:
+          # Passed via env, never interpolated into the script: branch names are untrusted input
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^(feat|fix|chore|docs|refactor|test|ci|perf|build|revert)/[a-z0-9]+(-[a-z0-9]+)*$'
+          if [[ "$BRANCH" =~ ^(dependabot|renovate)/ ]] || [[ "$BRANCH" =~ $pattern ]]; then
+            echo "✓ $BRANCH"
+          else
+            echo "::error::Branch '$BRANCH' must match <type>/<kebab-description>, e.g. feat/vaccine-reminders"
+            exit 1
+          fi
+
+  checks:
+    name: Typecheck, lint & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Version comes from the "packageManager" field in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # environment.ts is gitignored; the example file is enough to typecheck
+      - name: Create environment.ts
+        run: cp environment.example.ts environment.ts
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test --ci --coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 7

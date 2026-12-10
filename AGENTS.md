@@ -46,7 +46,7 @@ map. Uses a backend API via Axios.
 
 - `pnpm start` — start Expo dev server
 - `pnpm lint` — run ESLint (`eslint .`, flat config in `eslint.config.js`)
-- `npx tsc --noEmit` — typecheck (tsconfig exists, but no script is defined)
+- `pnpm typecheck` — typecheck (`tsc --noEmit`; needs `environment.ts`)
 - `pnpm test` / `pnpm test:watch` — run Jest (jest-expo preset)
 - `pnpm test src/pages/Login/index.test.tsx` — run a single test file
 - `pnpm test -t "<test name>"` — run tests matching a name
@@ -76,7 +76,7 @@ map. Uses a backend API via Axios.
   render the page and drive the inputs with RNTL `fireEvent` (changeText/blur),
   asserting validation messages (i18n keys) and that submit calls the mocked
   service/context functions.
-- Run `npx tsc --noEmit` and `pnpm lint` alongside `pnpm test`; test files must
+- Run `pnpm typecheck` and `pnpm lint` alongside `pnpm test`; test files must
   satisfy `strict` + `noUncheckedIndexedAccess`.
 
 ## Conventions
@@ -113,7 +113,20 @@ map. Uses a backend API via Axios.
 
 - Commits follow conventional-ish style, e.g. `feat:`, `fix:`, `chore:`,
   `refactor:` with a short scope note. Recent history uses `(#<PR>)` suffixes.
+- Branches are named `<type>/<kebab-description>` (e.g. `feat/vaccine-reminders`),
+  using the commit types `feat`, `fix`, `chore`, `docs`, `refactor`, `test`,
+  `ci`, `perf`, `build` or `revert`. The CI `Branch name` job fails PRs from
+  other names (Dependabot/Renovate branches are exempt).
 
 ## Local Backlog
 
 - `BACKLOG.local.md` is a gitignored personal backlog; don't commit it.
+
+## CI
+
+- `.github/workflows/ci.yml` runs on PRs and pushes to `main`: frozen
+  `pnpm install` → copies `environment.example.ts` to `environment.ts` →
+  `pnpm typecheck` → `pnpm lint` → `pnpm test --ci --coverage`.
+- `css-to-react-native` is a direct dependency on purpose: styled-components
+  declares it as an optional peer, so pnpm skips installing it unless the app
+  lists it, and `styled-components/native` then fails to resolve.
