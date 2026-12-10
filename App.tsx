@@ -38,12 +38,7 @@ export default function App() {
     i18nReady.then(() => setI18nLoaded(true));
   }, []);
 
-  useEffect(() => {
-    if ((loaded || error) && i18nLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded, error, i18nLoaded]);
-
+  // The splash screen is hidden by Routes, once the auth state has loaded.
   if (!loaded && !error) {
     return null;
   }
