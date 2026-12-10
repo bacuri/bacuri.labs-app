@@ -30,12 +30,21 @@ map. Uses a backend API via Axios.
   `axios-mock-adapter` to the shared `httpClient`. In development every API
   call is answered by these stubs, not by `apiUrl`; a new endpoint needs a
   handler there to work in dev. Logging in as `error@error.com` / `123456`
-  returns a 401.
+  returns a 401; logging in as `expired@expired.com` issues a token that the
+  authenticated endpoints (wrapped in `authenticated()`) reject with 401, to
+  exercise the expired-session flow.
 - Auth flow: `src/routes/index.tsx` renders `SignOutStack` (Login, SignUp) or
   `SignInStack` (everything else) based on `useAuth().signed`, which is true
-  when a token is present. The token is stored in AsyncStorage under
-  `@BacuriLabs:token` and set as a Bearer header on `httpClient.defaults`;
-  logout deletes that header. There is no token refresh or 401 interceptor.
+  when a token is present. While `useAuth().loading` is true (the stored token
+  is still being read) `Routes` renders nothing and keeps the splash screen up;
+  `Routes`, not `App.tsx`, hides the splash. `useAuth` throws outside
+  `AuthProvider`.
+- The token is persisted through `src/lib/tokenStorage.ts`: `expo-secure-store`
+  on native (migrating a token left in AsyncStorage under `@BacuriLabs:token`
+  by older versions), AsyncStorage on web. It is set as a Bearer header on
+  `httpClient.defaults`; logout deletes that header.
+- `AuthProvider` registers a response interceptor on `httpClient`: any 401
+  except from `/oauth/token` logs the user out. There is no token refresh.
 - Login is an OAuth password grant: `auth.service.login` POSTs to
   `/oauth/token` with Basic auth built from `clientId:secret` (see
   Environment).
@@ -64,8 +73,8 @@ map. Uses a backend API via Axios.
   `jest/setup.ts` mocks `react-i18next` (`t` returns the key) and
   `@react-native-async-storage/async-storage` uses its official Jest mock
   (wired via `moduleNameMapper`). It also mocks `@expo/vector-icons`,
-  `react-native-gesture-handler`, `react-native-maps` and `expo-location`
-  globally.
+  `react-native-gesture-handler`, `react-native-maps`, `expo-location`,
+  `expo-splash-screen` and `expo-secure-store` (an in-memory store) globally.
 - `environment.ts` is gitignored; tests resolve it via `moduleNameMapper`
   (`environment$` → `jest/environmentMock.ts`).
 - Service/page tests should mock the service module (or `src/lib/httpClient`),
