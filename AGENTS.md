@@ -113,6 +113,10 @@ map. Uses a backend API via Axios.
 
 - Commits follow conventional-ish style, e.g. `feat:`, `fix:`, `chore:`,
   `refactor:` with a short scope note. Recent history uses `(#<PR>)` suffixes.
+- Branches are named `<type>/<kebab-description>` (e.g. `feat/vaccine-reminders`),
+  using the commit types `feat`, `fix`, `chore`, `docs`, `refactor`, `test`,
+  `ci`, `perf`, `build` or `revert`. The CI `Branch name` job fails PRs from
+  other names (Dependabot/Renovate branches are exempt).
 
 ## Local Backlog
 

@@ -13,6 +13,25 @@ permissions:
   contents: read
 
 jobs:
+  branch-name:
+    name: Branch name
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check branch follows <type>/<kebab-description>
+        env:
+          # Passed via env, never interpolated into the script: branch names are untrusted input
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^(feat|fix|chore|docs|refactor|test|ci|perf|build|revert)/[a-z0-9]+(-[a-z0-9]+)*$'
+          if [[ "$BRANCH" =~ ^(dependabot|renovate)/ ]] || [[ "$BRANCH" =~ $pattern ]]; then
+            echo "✓ $BRANCH"
+          else
+            echo "::error::Branch '$BRANCH' must match <type>/<kebab-description>, e.g. feat/vaccine-reminders"
+            exit 1
+          fi
+
   checks:
     name: Typecheck, lint & test
     runs-on: ubuntu-latest
